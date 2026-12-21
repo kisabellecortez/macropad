@@ -3,6 +3,7 @@ from bleak import BleakScanner, BleakClient
 import json
 import webbrowser
 import os
+import pyautogui
 
 SERVICE_UUID = "12345678-1234-1234-1234-123456789000"
 CHARACTERISTIC_UUID = "12345678-1234-1234-1234-123456789001"
@@ -53,6 +54,20 @@ def notification_handler(sender, data: bytearray):
 
 
 def execute_shortcut(key_num: str):
+    if key_num == "VOL_UP":
+        pyautogui.press("volumeup")
+        print(f"Increased volume.")
+        return 
+
+    elif key_num == "VOL_DOWN":
+        pyautogui.press("volumedown")
+        print(f"Decreased volume.")
+        return 
+
+    elif key_num == "MEDIA_PLAY_PAUSE":
+        pyautogui.press("playpause")
+        return 
+    
     key_config = key_mappings["keys"].get(key_num)
 
     if not key_config:
