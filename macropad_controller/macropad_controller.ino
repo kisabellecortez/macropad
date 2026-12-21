@@ -1,7 +1,10 @@
 #include <BLE.h>
 #include <SPI.h>
+#include <ESP32Encoder.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_ST7735.h>
+#include <cmath>
+#include <string>
 
 #define SERVICE_UUID "12345678-1234-1234-1234-123456789000"
 #define CHARACTERISTIC_UUID "12345678-1234-1234-1234-123456789001"
@@ -19,6 +22,16 @@ const int rowPins[ROWS] = {23, 22, 21, 19};
 const int colPins[COLS] = {18, 5, 17, 16};
 
 bool keyStates[ROWS][COLS] = {false};
+
+const int CLK_PIN = 32;
+const int DT_PIN = 33;
+const int SW_PIN = 4;
+
+ESP32Encoder encoder;
+
+int lastCount = 0;
+bool lastButtonState = HIGH;
+unsigned long lastButtonTime = 0;
 
 #define TFT_CS 27
 #define TFT_DC 14
@@ -168,6 +181,52 @@ void sendKey(String key){
   Serial.println("Sent key: " + key);
 }
 
+void setupRotaryEncoder(){
+  ESP32Encoder::useInternalWeakPullResistors = puType::up;
+
+  encoder.attachFullQuad(CLK_PIN, DT_PIN);
+  encoder.clearCount();
+  
+  pinMode(SW_PIN, INPUT_PULLUP);
+}
+
+void scanRotaryEncoder(){
+  long encoderPosition = encoder.getCount();
+
+  int newCount = encoderPosition / 4;
+
+  if(newCount != lastCount){
+    String vol_dir;
+
+    if(lastCount < newCount){
+      vol_dir = "VOL_UP";
+    }
+    else{
+      vol_dir = "VOL_DOWN";
+    }
+
+    int difference = std::abs(newCount - lastCount);
+
+    for(int i = 0; i < difference; i++){
+      sendKey(vol_dir);
+      Serial.print("volume changed");
+    }
+
+    lastCount = newCount;
+  }
+
+  bool buttonState = digitalRead(SW_PIN);
+
+  if(buttonState == LOW && lastButtonState == HIGH){
+    if(millis() - lastButtonTime > 250){
+      sendKey("MEDIA_PLAY_PAUSE");
+      lastButtonTime = millis();
+    }
+  }
+
+  lastButtonState = buttonState;
+}
+
 void setupTFT(){
   SPI.begin(TFT_SCLK, -1, TFT_MOSI, TFT_CS);
 
@@ -190,6 +249,7 @@ void setup(){
 
   setupMatrix();
   setupBLE();
+  setupRotaryEncoder();
   setupTFT();
 }
 
@@ -207,4 +267,5 @@ void loop(){
   }
 
   scanMatrix();
+  scanRotaryEncoder();
 }
